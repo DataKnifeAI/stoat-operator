@@ -17,16 +17,16 @@ func (r *StoatReconciler) reconcileApps(ctx context.Context, instance *stoatv1al
 		port      int32
 	}
 	apps := []app{
-		{svcAPI, "api", images["api"], portAPI},
-		{svcEvents, "events", images["events"], portEvents},
-		{svcAutumn, "autumn", images["autumn"], portAutumn},
-		{svcJanuary, "january", images["january"], portJanuary},
-		{svcGifbox, "gifbox", images["gifbox"], portGifbox},
-		{svcCrond, "crond", images["crond"], 0},
-		{svcPushd, "pushd", images["pushd"], 0},
+		{svcAPI, svcAPI, images[svcAPI], portAPI},
+		{svcEvents, svcEvents, images[svcEvents], portEvents},
+		{svcAutumn, svcAutumn, images[svcAutumn], portAutumn},
+		{svcJanuary, svcJanuary, images[svcJanuary], portJanuary},
+		{svcGifbox, svcGifbox, images[svcGifbox], portGifbox},
+		{svcCrond, svcCrond, images[svcCrond], 0},
+		{svcPushd, svcPushd, images[svcPushd], 0},
 	}
 	if liveKitEnabled(instance.Spec) {
-		apps = append(apps, app{svcVoiceIngress, "voice-ingress", images["voice-ingress"], portVoiceIngress})
+		apps = append(apps, app{svcVoiceIngress, svcVoiceIngress, images[svcVoiceIngress], portVoiceIngress})
 	}
 
 	for _, a := range apps {
@@ -63,8 +63,8 @@ func (r *StoatReconciler) reconcileApps(ctx context.Context, instance *stoatv1al
 	// Web front-end (env from ConfigMap; no Revolt.toml mount required).
 	if err := r.reconcileDeployment(ctx, instance, deploySpec{
 		Name:      svcWeb,
-		Component: "web",
-		Image:     images["web"],
+		Component: svcWeb,
+		Image:     images[svcWeb],
 		Ports:     []corev1.ContainerPort{containerPort("http", portWeb)},
 		EnvFrom: []corev1.EnvFromSource{{
 			ConfigMapRef: &corev1.ConfigMapEnvSource{
@@ -77,7 +77,7 @@ func (r *StoatReconciler) reconcileApps(ctx context.Context, instance *stoatv1al
 	}); err != nil {
 		return ensureErr("web deployment", err)
 	}
-	if err := r.reconcileService(ctx, instance, svcWeb, "web",
+	if err := r.reconcileService(ctx, instance, svcWeb, svcWeb,
 		[]corev1.ServicePort{servicePort("http", portWeb)}, corev1.ServiceTypeClusterIP); err != nil {
 		return ensureErr("web service", err)
 	}

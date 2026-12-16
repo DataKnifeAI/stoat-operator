@@ -36,8 +36,8 @@ func (r *StoatReconciler) reconcileAdminPanel(ctx context.Context, instance *sto
 	images := resolveImages(instance.Spec)
 	if err := r.reconcileDeployment(ctx, instance, deploySpec{
 		Name:      svcAdminPanel,
-		Component: "admin-panel",
-		Image:     images["admin-panel"],
+		Component: svcAdminPanel,
+		Image:     images[svcAdminPanel],
 		Ports:     []corev1.ContainerPort{containerPort("http", portAdminPanel)},
 		EnvFrom: []corev1.EnvFromSource{{
 			SecretRef: &corev1.SecretEnvSource{
@@ -50,7 +50,7 @@ func (r *StoatReconciler) reconcileAdminPanel(ctx context.Context, instance *sto
 	}); err != nil {
 		return ensureErr("admin-panel deployment", err)
 	}
-	if err := r.reconcileService(ctx, instance, svcAdminPanel, "admin-panel",
+	if err := r.reconcileService(ctx, instance, svcAdminPanel, svcAdminPanel,
 		[]corev1.ServicePort{servicePort("http", portAdminPanel)}, corev1.ServiceTypeClusterIP); err != nil {
 		return ensureErr("admin-panel service", err)
 	}
@@ -113,19 +113,19 @@ func (r *StoatReconciler) reconcileAdminEnvSecret(ctx context.Context, instance 
 		if err := controllerutil.SetControllerReference(instance, secret, r.Scheme); err != nil {
 			return err
 		}
-		secret.Labels = componentLabels(instance.Name, "admin-panel")
+		secret.Labels = componentLabels(instance.Name, svcAdminPanel)
 		secret.Type = corev1.SecretTypeOpaque
 		secret.Data = map[string][]byte{
-			"HOST":               []byte("0.0.0.0"),
-			"PORT":               []byte(fmt.Sprintf("%d", portAdminPanel)),
-			"NODE_ENV":           []byte("production"),
-			"MONGODB":            []byte(mongoURL),
-			"REDIS":              []byte(redisURL),
-			"NEXTAUTH_URL":       []byte("https://" + strings.TrimSpace(admin.Domain)),
-			"NEXTAUTH_SECRET":    []byte(nextAuthSecret),
-			"AUTHENTIK_ID":       []byte(authentikID),
-			"AUTHENTIK_SECRET":   []byte(authentikSecret),
-			"AUTHENTIK_ISSUER":   []byte(authentikIssuer),
+			"HOST":                []byte("0.0.0.0"),
+			"PORT":                []byte(fmt.Sprintf("%d", portAdminPanel)),
+			"NODE_ENV":            []byte("production"),
+			"MONGODB":             []byte(mongoURL),
+			"REDIS":               []byte(redisURL),
+			"NEXTAUTH_URL":        []byte("https://" + strings.TrimSpace(admin.Domain)),
+			"NEXTAUTH_SECRET":     []byte(nextAuthSecret),
+			"AUTHENTIK_ID":        []byte(authentikID),
+			"AUTHENTIK_SECRET":    []byte(authentikSecret),
+			"AUTHENTIK_ISSUER":    []byte(authentikIssuer),
 			"PLATFORM_ACCOUNT_ID": []byte(strings.TrimSpace(admin.PlatformAccountId)),
 		}
 		return nil
@@ -142,7 +142,7 @@ func (r *StoatReconciler) reconcileAdminIngress(ctx context.Context, instance *s
 			return ensureErr("delete legacy admin ingress", err)
 		}
 		err := r.reconcileHTTPRoute(ctx, instance, adminIngressName, host, svcAdminPanel, portAdminPanel,
-			componentLabels(instance.Name, "admin-panel"))
+			componentLabels(instance.Name, svcAdminPanel))
 		return ensureErr("admin httproute", err)
 	}
 	if err := r.deleteHTTPRouteIfExists(ctx, instance.Namespace, adminIngressName); err != nil {
@@ -160,7 +160,7 @@ func (r *StoatReconciler) reconcileAdminIngress(ctx context.Context, instance *s
 		if err := controllerutil.SetControllerReference(instance, ing, r.Scheme); err != nil {
 			return err
 		}
-		ing.Labels = componentLabels(instance.Name, "admin-panel")
+		ing.Labels = componentLabels(instance.Name, svcAdminPanel)
 		annotations := map[string]string{}
 		for k, v := range instance.Spec.Ingress.Annotations {
 			annotations[k] = v

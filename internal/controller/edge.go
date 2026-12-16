@@ -23,7 +23,7 @@ func (r *StoatReconciler) reconcileEdge(ctx context.Context, instance *stoatv1al
 		return err
 	}
 	if liveKitEnabled(instance.Spec) {
-		if err := r.reconcileLiveKit(ctx, instance, images["livekit"]); err != nil {
+		if err := r.reconcileLiveKit(ctx, instance, images[svcLiveKit]); err != nil {
 			return err
 		}
 	}
@@ -31,19 +31,19 @@ func (r *StoatReconciler) reconcileEdge(ctx context.Context, instance *stoatv1al
 }
 
 func (r *StoatReconciler) reconcileCaddy(ctx context.Context, instance *stoatv1alpha1.Stoat) error {
-	if err := r.reconcileService(ctx, instance, svcCaddy, "caddy",
+	if err := r.reconcileService(ctx, instance, svcCaddy, svcCaddy,
 		[]corev1.ServicePort{servicePort("http", portCaddy)}, corev1.ServiceTypeClusterIP); err != nil {
 		return ensureErr("caddy service", err)
 	}
 	return ensureErr("caddy deployment", r.reconcileDeployment(ctx, instance, deploySpec{
 		Name:      svcCaddy,
-		Component: "caddy",
+		Component: svcCaddy,
 		Image:     caddyImage,
 		Ports:     []corev1.ContainerPort{containerPort("http", portCaddy)},
 		VolumeMounts: []corev1.VolumeMount{
-			{Name: "caddyfile", MountPath: "/etc/caddy/Caddyfile", SubPath: "Caddyfile", ReadOnly: true},
-			{Name: "config", MountPath: "/config", ReadOnly: true},
-			{Name: "data", MountPath: "/data"},
+			{Name: "caddyfile", MountPath: "/etc/caddy/Caddyfile", SubPath: fileCaddyfile, ReadOnly: true},
+			{Name: volConfig, MountPath: "/config", ReadOnly: true},
+			{Name: volData, MountPath: mountData},
 		},
 		Volumes: []corev1.Volume{
 			{
@@ -51,20 +51,20 @@ func (r *StoatReconciler) reconcileCaddy(ctx context.Context, instance *stoatv1a
 				VolumeSource: corev1.VolumeSource{
 					ConfigMap: &corev1.ConfigMapVolumeSource{
 						LocalObjectReference: corev1.LocalObjectReference{Name: caddyCfgName},
-						Items:                []corev1.KeyToPath{{Key: "Caddyfile", Path: "Caddyfile"}},
+						Items:                []corev1.KeyToPath{{Key: fileCaddyfile, Path: fileCaddyfile}},
 					},
 				},
 			},
 			{
-				Name: "config",
+				Name: volConfig,
 				VolumeSource: corev1.VolumeSource{
 					ConfigMap: &corev1.ConfigMapVolumeSource{
 						LocalObjectReference: corev1.LocalObjectReference{Name: configName},
-						Items:                []corev1.KeyToPath{{Key: "stoat.json", Path: "stoat.json"}},
+						Items:                []corev1.KeyToPath{{Key: fileStoatJSON, Path: fileStoatJSON}},
 					},
 				},
 			},
-			emptyDirVolume("data"),
+			emptyDirVolume(volData),
 		},
 		Readiness: tcpProbe(portCaddy),
 		Liveness:  tcpProbe(portCaddy),
@@ -75,19 +75,19 @@ func (r *StoatReconciler) reconcileCaddy(ctx context.Context, instance *stoatv1a
 func (r *StoatReconciler) reconcileIngress(ctx context.Context, instance *stoatv1alpha1.Stoat) error {
 	className := ingressClass(instance.Spec)
 	if r.usesGatewayClass(ctx, className) {
-		if err := r.deleteIngressIfExists(ctx, instance.Namespace, "stoat"); err != nil {
+		if err := r.deleteIngressIfExists(ctx, instance.Namespace, appName); err != nil {
 			return ensureErr("delete legacy ingress", err)
 		}
-		err := r.reconcileHTTPRoute(ctx, instance, "stoat", instance.Spec.Domain, svcCaddy, portCaddy, stoatLabels(instance.Name))
+		err := r.reconcileHTTPRoute(ctx, instance, appName, instance.Spec.Domain, svcCaddy, portCaddy, stoatLabels(instance.Name))
 		return ensureErr("httproute", err)
 	}
-	if err := r.deleteHTTPRouteIfExists(ctx, instance.Namespace, "stoat"); err != nil {
+	if err := r.deleteHTTPRouteIfExists(ctx, instance.Namespace, appName); err != nil {
 		return ensureErr("delete httproute", err)
 	}
 
 	ing := &networkingv1.Ingress{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      "stoat",
+			Name:      appName,
 			Namespace: instance.Namespace,
 		},
 	}
@@ -136,11 +136,11 @@ func (r *StoatReconciler) reconcileIngress(ctx context.Context, instance *stoatv
 
 func (r *StoatReconciler) reconcileLiveKit(ctx context.Context, instance *stoatv1alpha1.Stoat, image string) error {
 	rtc, udpStart, udpEnd := liveKitPorts(instance.Spec)
-	labels := componentLabels(instance.Name, "livekit")
+	labels := componentLabels(instance.Name, svcLiveKit)
 	replicas := int32(1)
 
 	// ClusterIP for in-cluster HTTP signaling (Caddy /livekit*).
-	if err := r.reconcileService(ctx, instance, svcLiveKit, "livekit",
+	if err := r.reconcileService(ctx, instance, svcLiveKit, svcLiveKit,
 		[]corev1.ServicePort{
 			servicePort("http", portLiveKitHTTP),
 			servicePort("rtc", rtc),
@@ -166,7 +166,7 @@ func (r *StoatReconciler) reconcileLiveKit(ctx context.Context, instance *stoatv
 		deploy.Spec.Replicas = &replicas
 		deploy.Spec.Selector = &metav1.LabelSelector{MatchLabels: labels}
 		deploy.Spec.Strategy = appsv1.DeploymentStrategy{Type: appsv1.RecreateDeploymentStrategyType}
-		deploy.Spec.Template.ObjectMeta.Labels = labels
+		deploy.Spec.Template.Labels = labels
 		deploy.Spec.Template.Spec.HostNetwork = true
 		deploy.Spec.Template.Spec.DNSPolicy = corev1.DNSClusterFirstWithHostNet
 		// Service links inject LIVEKIT_PORT=tcp://... which LiveKit misparses as its listen port.
@@ -180,28 +180,28 @@ func (r *StoatReconciler) reconcileLiveKit(ctx context.Context, instance *stoatv
 			deploy.Spec.Template.Spec.NodeName = ""
 		}
 		deploy.Spec.Template.Spec.Containers = []corev1.Container{{
-			Name:            "livekit",
+			Name:            svcLiveKit,
 			Image:           image,
 			ImagePullPolicy: pullPolicy(instance.Spec),
 			Args:            []string{"--config", "/etc/livekit.yml"},
-			Env:            []corev1.EnvVar{liveKitNodeIPEnv(instance.Spec)},
+			Env:             []corev1.EnvVar{liveKitNodeIPEnv(instance.Spec)},
 			Ports: []corev1.ContainerPort{
 				containerPort("http", portLiveKitHTTP),
 				containerPort("rtc", rtc),
 			},
 			VolumeMounts: []corev1.VolumeMount{{
-				Name: "livekit", MountPath: "/etc/livekit.yml", SubPath: "livekit.yml", ReadOnly: true,
+				Name: svcLiveKit, MountPath: "/etc/livekit.yml", SubPath: fileLiveKitYML, ReadOnly: true,
 			}},
 			ReadinessProbe: tcpProbe(portLiveKitHTTP),
 			LivenessProbe:  tcpProbe(portLiveKitHTTP),
 			Resources:      defaultCPUMem("100m", "256Mi"),
 		}}
 		deploy.Spec.Template.Spec.Volumes = []corev1.Volume{{
-			Name: "livekit",
+			Name: svcLiveKit,
 			VolumeSource: corev1.VolumeSource{
 				ConfigMap: &corev1.ConfigMapVolumeSource{
 					LocalObjectReference: corev1.LocalObjectReference{Name: livekitCfgName},
-					Items:                []corev1.KeyToPath{{Key: "livekit.yml", Path: "livekit.yml"}},
+					Items:                []corev1.KeyToPath{{Key: fileLiveKitYML, Path: fileLiveKitYML}},
 				},
 			},
 		}}
@@ -252,7 +252,7 @@ func (r *StoatReconciler) reconcileLiveKitRTCService(ctx context.Context, instan
 			return err
 		}
 		svc.Labels = componentLabels(instance.Name, "livekit-rtc")
-		svc.Spec.Selector = componentLabels(instance.Name, "livekit")
+		svc.Spec.Selector = componentLabels(instance.Name, svcLiveKit)
 		svc.Spec.Type = corev1.ServiceTypeLoadBalancer
 		svc.Spec.LoadBalancerIP = addr
 		svc.Spec.ExternalTrafficPolicy = corev1.ServiceExternalTrafficPolicyTypeLocal
