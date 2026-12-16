@@ -135,7 +135,7 @@ func generateVAPIDKeys() (privateB64, publicB64 string, err error) {
 	pemBlock := pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: der})
 	privateB64 = strings.TrimRight(base64.StdEncoding.EncodeToString(pemBlock), "=")
 	// Uncompressed point: 0x04 || X || Y (65 bytes), URL-safe base64 without padding.
-	pubBytes := append([]byte{0x04}, append(key.PublicKey.X.FillBytes(make([]byte, 32)), key.PublicKey.Y.FillBytes(make([]byte, 32))...)...)
+	pubBytes := append([]byte{0x04}, append(key.X.FillBytes(make([]byte, 32)), key.Y.FillBytes(make([]byte, 32))...)...)
 	publicB64 = base64.RawURLEncoding.EncodeToString(pubBytes)
 	return privateB64, publicB64, nil
 }

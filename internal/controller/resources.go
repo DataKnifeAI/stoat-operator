@@ -113,7 +113,7 @@ func (r *StoatReconciler) reconcileDeployment(ctx context.Context, instance *sto
 		deploy.Labels = labels
 		deploy.Spec.Replicas = &replicas
 		deploy.Spec.Selector = &metav1.LabelSelector{MatchLabels: labels}
-		deploy.Spec.Template.ObjectMeta.Labels = labels
+		deploy.Spec.Template.Labels = labels
 		if replicas > 1 && !spec.Recreate {
 			maxUnavailable := intstr.FromInt32(0)
 			maxSurge := intstr.FromInt32(1)
@@ -191,20 +191,20 @@ func containerPort(name string, port int32) corev1.ContainerPort {
 
 func revoltVolumeMounts() []corev1.VolumeMount {
 	return []corev1.VolumeMount{{
-		Name:      "config",
+		Name:      volConfig,
 		MountPath: "/Revolt.toml",
-		SubPath:   "Revolt.toml",
+		SubPath:   fileRevoltTOML,
 		ReadOnly:  true,
 	}}
 }
 
 func revoltVolumes() []corev1.Volume {
 	return []corev1.Volume{{
-		Name: "config",
+		Name: volConfig,
 		VolumeSource: corev1.VolumeSource{
 			ConfigMap: &corev1.ConfigMapVolumeSource{
 				LocalObjectReference: corev1.LocalObjectReference{Name: configName},
-				Items:                []corev1.KeyToPath{{Key: "Revolt.toml", Path: "Revolt.toml"}},
+				Items:                []corev1.KeyToPath{{Key: fileRevoltTOML, Path: fileRevoltTOML}},
 			},
 		},
 	}}

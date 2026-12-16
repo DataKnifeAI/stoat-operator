@@ -1,10 +1,15 @@
 package controller
 
 import (
+	"encoding/base64"
+	"reflect"
 	"strings"
 	"testing"
 
 	stoatv1alpha1 "github.com/DataKnifeAI/stoat-operator/api/v1alpha1"
+	appsv1 "k8s.io/api/apps/v1"
+	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 func TestVersionOrDefault(t *testing.T) {
@@ -225,4 +230,58 @@ func TestLiveKitNodeIPEnv(t *testing.T) {
 	if host.ValueFrom == nil || host.ValueFrom.FieldRef.FieldPath != "status.hostIP" {
 		t.Fatalf("expected hostIP fieldRef, got %#v", host)
 	}
+}
+
+func TestComponentLabels(t *testing.T) {
+	got := componentLabels("chat", svcAPI)
+	want := map[string]string{
+		"app.kubernetes.io/name":       appName,
+		"app.kubernetes.io/instance":   "chat",
+		"app.kubernetes.io/managed-by": "stoat-operator",
+		"stoat.dataknife.ai/instance":  "chat",
+		"app.kubernetes.io/component":  svcAPI,
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("componentLabels: got %#v want %#v", got, want)
+	}
+}
+
+func TestPodTemplateSelectorLabels(t *testing.T) {
+	labels := componentLabels("chat", jobCreateBuckets)
+	var tmpl corev1.PodTemplateSpec
+	tmpl.Labels = labels
+	if !reflect.DeepEqual(tmpl.Labels, labels) {
+		t.Fatalf("PodTemplateSpec.Labels: %#v", tmpl.Labels)
+	}
+
+	deploy := &appsv1.Deployment{}
+	deploy.Spec.Selector = &metav1.LabelSelector{MatchLabels: labels}
+	deploy.Spec.Template.Labels = labels
+	if !reflect.DeepEqual(deploy.Spec.Selector.MatchLabels, deploy.Spec.Template.Labels) {
+		t.Fatal("deployment selector and pod template labels must match")
+	}
+}
+
+func TestGenerateVAPIDKeysPublicPoint(t *testing.T) {
+	priv, pub, err := generateVAPIDKeys()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if priv == "" {
+		t.Fatal("expected private key")
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(pub)
+	if err != nil {
+		t.Fatalf("public key is not raw URL-safe base64: %v", err)
+	}
+	if len(raw) != 65 || raw[0] != 0x04 {
+		t.Fatalf("expected uncompressed P-256 point (0x04 || X || Y, 65 bytes), got len=%d prefix=%#x", len(raw), prefixOrZero(raw))
+	}
+}
+
+func prefixOrZero(b []byte) byte {
+	if len(b) == 0 {
+		return 0
+	}
+	return b[0]
 }

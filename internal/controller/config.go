@@ -74,8 +74,8 @@ func (r *StoatReconciler) reconcileRevoltConfig(ctx context.Context, instance *s
 		cm.Labels = stoatLabels(instance.Name)
 		lat, lon := liveKitCoords(instance.Spec)
 		cm.Data = map[string]string{
-			"Revolt.toml": renderRevoltTOML(domain, mongoURL, redisURL, rabbit, s3, secrets, liveKitEnabled(instance.Spec), lat, lon),
-			"stoat.json":  fmt.Sprintf(`{"api":"https://%s/api"}`, domain),
+			fileRevoltTOML: renderRevoltTOML(domain, mongoURL, redisURL, rabbit, s3, secrets, liveKitEnabled(instance.Spec), lat, lon),
+			fileStoatJSON:  fmt.Sprintf(`{"api":"https://%s/api"}`, domain),
 		}
 		return nil
 	})
@@ -258,7 +258,7 @@ func (r *StoatReconciler) reconcileLiveKitConfig(ctx context.Context, instance *
 		}
 		cm.Labels = stoatLabels(instance.Name)
 		cm.Data = map[string]string{
-			"livekit.yml": renderLiveKitYAML(instance.Spec, secrets, redisURL, rtc, udpStart, udpEnd),
+			fileLiveKitYML: renderLiveKitYAML(instance.Spec, secrets, redisURL, rtc, udpStart, udpEnd),
 		}
 		return nil
 	})
@@ -346,7 +346,7 @@ func (r *StoatReconciler) reconcileCaddyConfig(ctx context.Context, instance *st
 		cm.Labels = stoatLabels(instance.Name)
 		// Behind Ingress: Caddy listens on :80 and serves all routes.
 		cm.Data = map[string]string{
-			"Caddyfile": renderCaddyfile(liveKitEnabled(instance.Spec)),
+			fileCaddyfile: renderCaddyfile(liveKitEnabled(instance.Spec)),
 		}
 		return nil
 	})

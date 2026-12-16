@@ -40,22 +40,22 @@ func (r *StoatReconciler) reconcileDependencies(ctx context.Context, instance *s
 }
 
 func (r *StoatReconciler) reconcileMongo(ctx context.Context, instance *stoatv1alpha1.Stoat) error {
-	if err := r.reconcilePVC(ctx, instance, "stoat-mongo-data", "database"); err != nil {
+	if err := r.reconcilePVC(ctx, instance, "stoat-mongo-data", svcDatabase); err != nil {
 		return ensureErr("mongo pvc", err)
 	}
-	if err := r.reconcileService(ctx, instance, svcDatabase, "database",
+	if err := r.reconcileService(ctx, instance, svcDatabase, svcDatabase,
 		[]corev1.ServicePort{servicePort("mongo", portMongo)}, corev1.ServiceTypeClusterIP); err != nil {
 		return ensureErr("mongo service", err)
 	}
 	return ensureErr("mongo deployment", r.reconcileDeployment(ctx, instance, deploySpec{
 		Name:      svcDatabase,
-		Component: "database",
+		Component: svcDatabase,
 		Image:     mongoImage,
 		Ports:     []corev1.ContainerPort{containerPort("mongo", portMongo)},
 		VolumeMounts: []corev1.VolumeMount{{
-			Name: "data", MountPath: "/data/db",
+			Name: volData, MountPath: "/data/db",
 		}},
-		Volumes:   []corev1.Volume{pvcVolume("data", "stoat-mongo-data")},
+		Volumes:   []corev1.Volume{pvcVolume(volData, "stoat-mongo-data")},
 		Readiness: tcpProbe(portMongo),
 		Liveness:  tcpProbe(portMongo),
 		Resources: defaultCPUMem("100m", "512Mi"),
@@ -70,13 +70,13 @@ func (r *StoatReconciler) reconcileMongo(ctx context.Context, instance *stoatv1a
 }
 
 func (r *StoatReconciler) reconcileRedis(ctx context.Context, instance *stoatv1alpha1.Stoat) error {
-	if err := r.reconcileService(ctx, instance, svcRedis, "redis",
+	if err := r.reconcileService(ctx, instance, svcRedis, svcRedis,
 		[]corev1.ServicePort{servicePort("redis", portRedis)}, corev1.ServiceTypeClusterIP); err != nil {
 		return ensureErr("redis service", err)
 	}
 	return ensureErr("redis deployment", r.reconcileDeployment(ctx, instance, deploySpec{
 		Name:      svcRedis,
-		Component: "redis",
+		Component: svcRedis,
 		Image:     redisImage,
 		Ports:     []corev1.ContainerPort{containerPort("redis", portRedis)},
 		Readiness: tcpProbe(portRedis),
@@ -86,24 +86,24 @@ func (r *StoatReconciler) reconcileRedis(ctx context.Context, instance *stoatv1a
 }
 
 func (r *StoatReconciler) reconcileRabbit(ctx context.Context, instance *stoatv1alpha1.Stoat) error {
-	if err := r.reconcilePVC(ctx, instance, "stoat-rabbit-data", "rabbit"); err != nil {
+	if err := r.reconcilePVC(ctx, instance, "stoat-rabbit-data", svcRabbit); err != nil {
 		return ensureErr("rabbit pvc", err)
 	}
-	if err := r.reconcileService(ctx, instance, svcRabbit, "rabbit",
+	if err := r.reconcileService(ctx, instance, svcRabbit, svcRabbit,
 		[]corev1.ServicePort{servicePort("amqp", portRabbit)}, corev1.ServiceTypeClusterIP); err != nil {
 		return ensureErr("rabbit service", err)
 	}
 	return ensureErr("rabbit deployment", r.reconcileDeployment(ctx, instance, deploySpec{
 		Name:      svcRabbit,
-		Component: "rabbit",
+		Component: svcRabbit,
 		Image:     rabbitImage,
 		Ports:     []corev1.ContainerPort{containerPort("amqp", portRabbit)},
 		Env: []corev1.EnvVar{
 			{Name: "RABBITMQ_DEFAULT_USER", Value: rabbitUser},
 			{Name: "RABBITMQ_DEFAULT_PASS", Value: rabbitPass},
 		},
-		VolumeMounts: []corev1.VolumeMount{{Name: "data", MountPath: "/var/lib/rabbitmq"}},
-		Volumes:      []corev1.Volume{pvcVolume("data", "stoat-rabbit-data")},
+		VolumeMounts: []corev1.VolumeMount{{Name: volData, MountPath: "/var/lib/rabbitmq"}},
+		Volumes:      []corev1.Volume{pvcVolume(volData, "stoat-rabbit-data")},
 		Readiness:    tcpProbe(portRabbit),
 		Liveness:     tcpProbe(portRabbit),
 		Resources:    defaultCPUMem("100m", "256Mi"),
@@ -118,27 +118,27 @@ func (r *StoatReconciler) reconcileRabbit(ctx context.Context, instance *stoatv1
 }
 
 func (r *StoatReconciler) reconcileMinio(ctx context.Context, instance *stoatv1alpha1.Stoat) error {
-	if err := r.reconcilePVC(ctx, instance, "stoat-minio-data", "minio"); err != nil {
+	if err := r.reconcilePVC(ctx, instance, "stoat-minio-data", svcMinio); err != nil {
 		return ensureErr("minio pvc", err)
 	}
-	if err := r.reconcileService(ctx, instance, svcMinio, "minio",
+	if err := r.reconcileService(ctx, instance, svcMinio, svcMinio,
 		[]corev1.ServicePort{servicePort("s3", portMinio)}, corev1.ServiceTypeClusterIP); err != nil {
 		return ensureErr("minio service", err)
 	}
 	return ensureErr("minio deployment", r.reconcileDeployment(ctx, instance, deploySpec{
 		Name:      svcMinio,
-		Component: "minio",
+		Component: svcMinio,
 		Image:     minioImage,
 		// Keep image ENTRYPOINT; pass args like compose `command: server /data`.
-		Args:  []string{"server", "/data"},
+		Args:  []string{"server", mountData},
 		Ports: []corev1.ContainerPort{containerPort("s3", portMinio)},
 		Env: []corev1.EnvVar{
 			{Name: "MINIO_ROOT_USER", Value: minioUser},
 			{Name: "MINIO_ROOT_PASSWORD", Value: minioPass},
 			{Name: "MINIO_DOMAIN", Value: svcMinio},
 		},
-		VolumeMounts: []corev1.VolumeMount{{Name: "data", MountPath: "/data"}},
-		Volumes:      []corev1.Volume{pvcVolume("data", "stoat-minio-data")},
+		VolumeMounts: []corev1.VolumeMount{{Name: volData, MountPath: mountData}},
+		Volumes:      []corev1.Volume{pvcVolume(volData, "stoat-minio-data")},
 		Readiness:    tcpProbe(portMinio),
 		Liveness:     tcpProbe(portMinio),
 		Resources:    defaultCPUMem("100m", "256Mi"),
@@ -164,10 +164,10 @@ func (r *StoatReconciler) reconcileCreateBucketsJob(ctx context.Context, instanc
 
 	backoff := int32(10)
 	ttl := int32(600)
-	job.Labels = componentLabels(instance.Name, "createbuckets")
+	job.Labels = componentLabels(instance.Name, jobCreateBuckets)
 	job.Spec.BackoffLimit = &backoff
 	job.Spec.TTLSecondsAfterFinished = &ttl
-	job.Spec.Template.ObjectMeta.Labels = componentLabels(instance.Name, "createbuckets")
+	job.Spec.Template.Labels = componentLabels(instance.Name, jobCreateBuckets)
 	job.Spec.Template.Spec.RestartPolicy = corev1.RestartPolicyOnFailure
 	job.Spec.Template.Spec.Containers = []corev1.Container{{
 		Name:    "mc",

@@ -122,17 +122,17 @@ func resolveImages(spec stoatv1alpha1.StoatSpec) map[string]string {
 	img := spec.Images
 	web := imageRef(img.Web, defaultWebImage, defaultWebImageTag)
 	return map[string]string{
-		"api":           imageRef(img.API, defaultAPIImage, v),
-		"events":        imageRef(img.Events, defaultEventsImage, v),
-		"autumn":        imageRef(img.Autumn, defaultAutumnImage, v),
-		"january":       imageRef(img.January, defaultJanuaryImage, v),
-		"gifbox":        imageRef(img.Gifbox, defaultGifboxImage, v),
-		"crond":         imageRef(img.Crond, defaultCrondImage, v),
-		"pushd":         imageRef(img.Pushd, defaultPushdImage, v),
-		"voice-ingress": imageRef(img.VoiceIngress, defaultVoiceIngressImage, v),
-		"web":           web,
-		"livekit":       imageRef(img.LiveKit, defaultLiveKitImage, defaultLiveKitImageTag),
-		"admin-panel":   imageRef(img.AdminPanel, defaultAdminPanelImage, defaultAdminPanelTag),
+		svcAPI:          imageRef(img.API, defaultAPIImage, v),
+		svcEvents:       imageRef(img.Events, defaultEventsImage, v),
+		svcAutumn:       imageRef(img.Autumn, defaultAutumnImage, v),
+		svcJanuary:      imageRef(img.January, defaultJanuaryImage, v),
+		svcGifbox:       imageRef(img.Gifbox, defaultGifboxImage, v),
+		svcCrond:        imageRef(img.Crond, defaultCrondImage, v),
+		svcPushd:        imageRef(img.Pushd, defaultPushdImage, v),
+		svcVoiceIngress: imageRef(img.VoiceIngress, defaultVoiceIngressImage, v),
+		svcWeb:          web,
+		svcLiveKit:      imageRef(img.LiveKit, defaultLiveKitImage, defaultLiveKitImageTag),
+		svcAdminPanel:   imageRef(img.AdminPanel, defaultAdminPanelImage, defaultAdminPanelTag),
 	}
 }
 
@@ -144,7 +144,7 @@ func adminEnabled(spec stoatv1alpha1.StoatSpec) bool {
 // (crond, livekit, embedded deps) always stay at 1.
 func replicaFor(spec stoatv1alpha1.StoatSpec, component string) int32 {
 	switch component {
-	case "crond", "voice-ingress", "livekit", "database", "redis", "rabbit", "minio", "createbuckets":
+	case svcCrond, svcVoiceIngress, svcLiveKit, svcDatabase, svcRedis, svcRabbit, svcMinio, jobCreateBuckets:
 		return 1
 	}
 
@@ -162,23 +162,23 @@ func replicaFor(spec stoatv1alpha1.StoatSpec, component string) int32 {
 		return 1
 	}
 	switch component {
-	case "api":
+	case svcAPI:
 		return pick(s.API)
-	case "events":
+	case svcEvents:
 		return pick(s.Events)
-	case "autumn":
+	case svcAutumn:
 		return pick(s.Autumn)
-	case "january":
+	case svcJanuary:
 		return pick(s.January)
-	case "gifbox":
+	case svcGifbox:
 		return pick(s.Gifbox)
-	case "web":
+	case svcWeb:
 		return pick(s.Web)
-	case "caddy":
+	case svcCaddy:
 		return pick(s.Caddy)
-	case "pushd":
+	case svcPushd:
 		return pick(s.Pushd)
-	case "admin-panel":
+	case svcAdminPanel:
 		return pick(s.AdminPanel)
 	default:
 		return pick(nil)
@@ -187,7 +187,7 @@ func replicaFor(spec stoatv1alpha1.StoatSpec, component string) int32 {
 
 func stoatLabels(name string) map[string]string {
 	return map[string]string{
-		"app.kubernetes.io/name":       "stoat",
+		"app.kubernetes.io/name":       appName,
 		"app.kubernetes.io/instance":   name,
 		"app.kubernetes.io/managed-by": "stoat-operator",
 		"stoat.dataknife.ai/instance":  name,
