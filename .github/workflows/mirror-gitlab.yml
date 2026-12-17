@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 env:
-  GITLAB_MIRROR_PATH: dk-raas/dkai/stoat-operator
+  GITLAB_MIRROR_PATH: dk-raas/dkai/tools/stoat-operator
 
 jobs:
   verify:

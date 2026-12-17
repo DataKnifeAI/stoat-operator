@@ -1,7 +1,7 @@
 # GitLab mirror and Harbor publish
 
 The operator image is built and pushed to Harbor from GitLab CI on the mirror at
-`gitlab.com/dk-raas/dkai/stoat-operator`.
+`gitlab.com/dk-raas/dkai/tools/stoat-operator`.
 
 GitHub Actions on `main` runs verification, then mirrors the repository to GitLab.
 GitLab CI runs tests, builds the Docker image, and publishes to
@@ -32,10 +32,10 @@ glab variable list --group dk-raas/dkai
 
 ## Mirror project
 
-https://gitlab.com/dk-raas/dkai/stoat-operator
+https://gitlab.com/dk-raas/dkai/tools/stoat-operator
 
 Create the empty GitLab project (if missing) before the first mirror push:
 
 ```bash
-glab repo create dk-raas/dkai/stoat-operator --private --description "Stoat Kubernetes operator"
+glab repo create dk-raas/dkai/tools/stoat-operator --private --description "Stoat Kubernetes operator"
 ```
