@@ -1,6 +1,6 @@
-# Mirror to GitLab after GitHub lint/test; GitLab CI publishes the operator image to Harbor.
+# Mirror to GitLab after CI; GitLab CI publishes the operator image to Harbor.
 # Uses org secret GITLAB_TOKEN; Harbor vars inherited from dk-raas/dkai GitLab group.
-# Language jobs stay in lint.yml / test.yml (make generate + make test — not catalog go.yml).
+# Gate is make ci (generate/manifests/vet/lint/test) — not catalog go.yml.
 name: Mirror to GitLab
 
 on:
@@ -13,8 +13,24 @@ permissions:
   contents: read
 
 jobs:
+  verify:
+    name: make ci
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: make ci
+        run: make ci
+
   mirror:
     name: Push to GitLab
+    needs: [verify]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     uses: DataKnifeAI/sunobe/.github/workflows/mirror.yml@main
     secrets:
